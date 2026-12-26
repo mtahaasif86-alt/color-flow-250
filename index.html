@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>COLOR FLOW: 250</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      touch-action: none;
+    }
+
+    /* Subtle animated radial backdrop */
+    .bg-mesh {
+      background:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.08) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.09) 0%, transparent 45%),
+        radial-gradient(circle at 50% 50%, #0f172a 0%, #090e1a 100%);
+    }
+
+    /* Tactile glass panel */
+    .glass {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .board-container {
+      box-shadow:
+        0 20px 50px -12px rgba(0, 0, 0, 0.7),
+        0 0 0 1px rgba(148, 163, 184, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      background: #0d1424;
+    }
+
+    @keyframes board-shake {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      20% { transform: scale(1.015) rotate(-0.6deg); }
+      40% { transform: scale(1.02) rotate(0.6deg); }
+      60% { transform: scale(1.012) rotate(-0.3deg); }
+      80% { transform: scale(1.006) rotate(0.2deg); }
+    }
+
+    .animate-win-pulse {
+      animation: board-shake 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes modal-in {
+      0% { opacity: 0; transform: scale(0.92) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .animate-modal-in {
+      animation: modal-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Action buttons with tactile bubble feel */
+    .action-btn {
+      transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+    }
+    .action-btn:active {
+      transform: scale(0.93);
+    }
+
+    /* Custom scrollbar for Level Selector Modal */
+    .level-scroll {
+      touch-action: pan-y;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(100, 116, 139, 0.5) transparent;
+    }
+    .level-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .level-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .level-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+  </style>
+</head>
+<body class="bg-mesh flex flex-col items-center justify-between h-full w-full overflow-hidden">
+
+  <!-- Full-screen celebratory confetti overlay -->
+  <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-40 w-full h-full"></canvas>
+
+  <!-- Main App Shell -->
+  <div class="w-full max-w-lg h-full flex flex-col justify-between px-3 py-2.5 sm:px-5 sm:py-4 mx-auto relative z-10">
+
+    <!-- TOP BAR -->
+    <header class="w-full flex items-center justify-between gap-2 shrink-0">
+      <!-- Level Select & Brand -->
+      <button id="openLevelsBtn" class="action-btn glass rounded-2xl px-3 py-2 flex items-center gap-2.5 hover:border-sky-400/40 hover:bg-slate-800/80 shadow-lg" title="Select Level">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-400 via-indigo-500 to-fuchsia-500 flex items-center justify-center shadow-inner shrink-0">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+        </div>
+        <div class="text-left leading-tight">
+          <div class="text-[10px] font-bold tracking-widest text-sky-400 uppercase">Color Flow</div>
+          <div class="text-sm sm:text-base font-extrabold text-white flex items-center gap-1.5">
+            <span id="levelBadge">LVL 1</span>
+            <span id="gridSizeBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">4×4</span>
+          </div>
+        </div>
+      </button>
+
+      <!-- Right Controls: Accessibility Symbols, Sound, Prev/Next -->
+      <div class="flex items-center gap-1.5">
+        <button id="symbolToggleBtn" class="action-btn glass w-10 h-10 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:border-slate-500/50" title="Toggle Colorblind Symbols">
+          <svg id="symbolIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"></path>
+          </svg>
+        </button>
+
+        <button id="soundToggleBtn" class="action-btn glass w-10 h-10 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:border-slate-500/50" title="Toggle Sound">
+          <svg id="soundOnIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="soundOffIcon" class="w-5 h-5 hidden text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- STATS & PROGRESS BAR -->
+    <section class="w-full mt-2 sm:mt-3 shrink-0">
+      <div class="flex items-center justify-between text-xs sm:text-sm font-semibold text-slate-300 mb-1.5 px-1">
+        <div class="flex items-center gap-3">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+            <span id="pairsText">0/4 Pairs</span>
+          </span>
+          <span class="text-slate-600">•</span>
+          <span id="fillText" class="text-sky-300">0% Filled</span>
+        </div>
+        <div class="flex items-center gap-2 text-slate-400">
+          <span id="difficultyBadge" class="text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Easy</span>
+          <span class="text-xs font-medium">Moves: <b id="movesText" class="text-white">0</b></span>
+        </div>
+      </div>
+
+      <!-- Liquid Progress Track -->
+      <div class="w-full h-2 rounded-full bg-slate-800/90 overflow-hidden border border-slate-700/60 p-[1px]">
+        <div id="progressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-sky-400 via-indigo-400 to-fuchsia-400 transition-all duration-200 shadow-[0_0_12px_rgba(56,189,248,0.6)]"></div>
+      </div>
+    </section>
+
+    <!-- CENTERED SQUARE GAME BOARD -->
+    <main class="flex-1 w-full flex items-center justify-center min-h-0 py-2 sm:py-3">
+      <div id="boardWrapper" class="board-container relative w-full max-w-[440px] aspect-square rounded-3xl p-2 sm:p-2.5 flex items-center justify-center">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Subtle floating toast inside board -->
+        <div id="boardToast" class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-slate-900/90 border border-slate-700 text-[11px] font-bold text-amber-300 shadow-lg opacity-0 transition-opacity duration-200 whitespace-nowrap">
+          Hint illuminated!
+        </div>
+      </div>
+    </main>
+
+    <!-- BOTTOM ACTION BAR -->
+    <footer class="w-full shrink-0 flex flex-col gap-2">
+      <div class="w-full grid grid-cols-4 gap-2 sm:gap-2.5">
+        <button id="prevBtn" class="action-btn glass rounded-2xl py-2.5 sm:py-3 flex flex-col items-center justify-center gap-0.5 text-slate-300 hover:text-white hover:border-slate-500/40">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span class="text-[10px] font-bold uppercase tracking-wider">Prev</span>
+        </button>
+
+        <button id="resetBtn" class="action-btn glass rounded-2xl py-2.5 sm:py-3 flex flex-col items-center justify-center gap-0.5 text-rose-300 hover:text-rose-200 hover:border-rose-400/40">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+          <span class="text-[10px] font-bold uppercase tracking-wider">Reset</span>
+        </button>
+
+        <button id="hintBtn" class="action-btn relative glass rounded-2xl py-2.5 sm:py-3 flex flex-col items-center justify-center gap-0.5 text-amber-300 hover:text-amber-200 hover:border-amber-400/50 shadow-[0_0_20px_-8px_rgba(251,191,36,0.5)]">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path>
+            <path d="M9 18h6"></path>
+            <path d="M10 22h4"></path>
+          </svg>
+          <span class="text-[10px] font-bold uppercase tracking-wider">Hint</span>
+          <span id="hintCountBadge" class="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold flex items-center justify-center shadow">∞</span>
+        </button>
+
+        <button id="nextBtn" class="action-btn glass rounded-2xl py-2.5 sm:py-3 flex flex-col items-center justify-center gap-0.5 text-sky-300 hover:text-sky-200 hover:border-sky-400/40">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="9 18 15 12 9 6"></polyline>
+          </svg>
+          <span class="text-[10px] font-bold uppercase tracking-wider">Next</span>
+        </button>
+      </div>
+
+      <div class="text-center text-[11px] text-slate-500 font-medium tracking-wide">
+        Connect matching dots &amp; fill <span class="text-slate-300">100%</span> of the grid
+      </div>
+    </footer>
+  </div>
+
+  <!-- WIN CELEBRATION MODAL -->
+  <div id="winModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4">
+    <div class="animate-modal-in glass w-full max-w-sm rounded-3xl p-6 text-center border border-slate-600/30 shadow-2xl">
+      <div class="text-xs font-extrabold uppercase tracking-[0.2em] text-emerald-400 mb-1">Level Cleared!</div>
+      <h2 id="winLevelTitle" class="text-3xl font-black text-white tracking-tight">Level 1</h2>
+
+      <!-- Animated Stars -->
+      <div id="winStars" class="flex items-center justify-center gap-3 my-5">
+        <!-- Populated via JS -->
+      </div>
+
+      <!-- Run Summary -->
+      <div class="grid grid-cols-3 gap-2 mb-6">
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/60 py-2.5 px-2">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Moves</div>
+          <div id="winMoves" class="text-lg font-extrabold text-white">0</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/60 py-2.5 px-2">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Grid</div>
+          <div id="winGrid" class="text-lg font-extrabold text-sky-300">4×4</div>
+        </div>
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/60 py-2.5 px-2">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Hints</div>
+          <div id="winHints" class="text-lg font-extrabold text-amber-300">0</div>
+        </div>
+      </div>
+
+      <div class="flex gap-2.5">
+        <button id="winReplayBtn" class="action-btn flex-1 rounded-2xl py-3.5 font-bold text-sm bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600/50">
+          Replay
+        </button>
+        <button id="winNextBtn" class="action-btn flex-[1.7] rounded-2xl py-3.5 font-extrabold text-sm text-slate-950 bg-gradient-to-r from-sky-400 via-cyan-300 to-emerald-400 hover:brightness-110 shadow-[0_8px_24px_-6px_rgba(56,189,248,0.65)]">
+          Next Level →
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEVEL SELECTOR MODAL (All 250 Levels) -->
+  <div id="levelsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3 sm:p-5">
+    <div class="animate-modal-in glass w-full max-w-md max-h-[88vh] flex flex-col rounded-3xl border border-slate-600/30 shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="p-4 sm:p-5 border-b border-slate-700/60 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-lg font-black text-white tracking-tight">Select Level</h3>
+          <p id="levelsProgressSummary" class="text-xs font-medium text-slate-400 mt-0.5">0 / 250 Completed • 0 Stars</p>
+        </div>
+        <button id="closeLevelsBtn" class="action-btn w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Quick Unlock & Tier Filter Bar -->
+      <div class="px-4 py-2.5 bg-slate-900/50 border-b border-slate-800/80 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex gap-1.5 overflow-x-auto no-scrollbar text-[11px] font-bold">
+          <button data-tier="all" class="tier-btn px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 whitespace-nowrap">All</button>
+          <button data-tier="1" class="tier-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 whitespace-nowrap">4×4</button>
+          <button data-tier="2" class="tier-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 whitespace-nowrap">5×5</button>
+          <button data-tier="3" class="tier-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 whitespace-nowrap">6×6</button>
+          <button data-tier="4" class="tier-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 whitespace-nowrap">7×7</button>
+          <button data-tier="5" class="tier-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 whitespace-nowrap">8×8</button>
+          <button data-tier="6" class="tier-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 whitespace-nowrap">9×9</button>
+        </div>
+        <button id="unlockAllToggleBtn" class="text-[10px] font-bold px-2.5 py-1 rounded-lg border border-amber-400/40 text-amber-300 hover:bg-amber-400/10 whitespace-nowrap shrink-0">
+          Unlock All
+        </button>
+      </div>
+
+      <!-- Scrollable 250 Level Grid -->
+      <div id="levelsGrid" class="level-scroll flex-1 overflow-y-auto p-4 grid grid-cols-5 gap-2">
+        <!-- Populated via JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*************************************************************************
+     * COLOR FLOW: 250
+     * Single-file deterministic 250-level Flow Connect puzzle game.
+     *************************************************************************/
+
+    const TOTAL_LEVELS = 250;
+    const STORAGE_KEY = 'color_flow_250_save_v1';
+
+    // High-contrast, vibrant, colorblind-friendly neon palette (12 distinct hues)
+    const PALETTE = [
+      { name: 'Rose',    hex: '#fb7185', glow: 'rgba(251, 113, 133, 0.55)', symbol: '●' },
+      { name: 'Cyan',    hex: '#22d3ee', glow: 'rgba(34, 211, 238, 0.55)',  symbol: '◆' },
+      { name: 'Amber',   hex: '#fbbf24', glow: 'rgba(251, 191, 36, 0.55)',  symbol: '▲' },
+      { name: 'Emerald', hex: '#34d399', glow: 'rgba(52, 211, 153, 0.55)',  symbol: '■' },
+      { name: 'Violet',  hex: '#a78bfa', glow: 'rgba(167, 139, 250, 0.55)', symbol: '★' },
+      { name: 'Orange',  hex: '#fb923c', glow: 'rgba(251, 146, 60, 0.55)',  symbol: '✚' },
+      { name: 'Sky',     hex: '#60a5fa', glow: 'rgba(96, 165, 250, 0.55)',  symbol: '⬢' },
+      { name: 'Lime',    hex: '#a3e635', glow: 'rgba(163, 230, 53, 0.55)',  symbol: '▼' },
+      { name: 'Fuchsia', hex: '#e879f9', glow: 'rgba(232, 121, 249, 0.55)', symbol: '◈' },
+      { name: 'Coral',   hex: '#f43f5e', glow: 'rgba(244, 63, 94, 0.55)',   symbol: '⬟' },
+      { name: 'Teal',    hex: '#2dd4bf', glow: 'rgba(45, 212, 191, 0.55)',  symbol: '✦' },
+      { name: 'Yellow',  hex: '#fde047', glow: 'rgba(253, 224, 71, 0.55)',  symbol: '○' },
+    ];
+
+    /*************************************************************************
+     * 1. DETERMINISTIC PRNG (Mulberry32)
+     *************************************************************************/
+    function createRng(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    /*************************************************************************
+     * 2. LEVEL DIFFICULTY CURVE & GUARANTEED-SOLVABLE GENERATOR
+     *************************************************************************/
+    function getLevelConfig(levelNum) {
+      if (levelNum <= 15) {
+        return {
+          size: 4, tier: 1, label: 'Easy',
+          badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+          minColors: 3, maxColors: 4, targetColors: levelNum <= 7 ? 3 : 4
+        };
+      }
+      if (levelNum <= 40) {
+        return {
+          size: 5, tier: 2, label: 'Casual',
+          badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+          minColors: 4, maxColors: 5, targetColors: levelNum <= 28 ? 4 : 5
+        };
+      }
+      if (levelNum <= 80) {
+        return {
+          size: 6, tier: 3, label: 'Medium',
+          badgeClass: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+          minColors: 5, maxColors: 6, targetColors: levelNum <= 60 ? 5 : 6
+        };
+      }
+      if (levelNum <= 130) {
+        return {
+          size: 7, tier: 4, label: 'Tricky',
+          badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+          minColors: 6, maxColors: 7, targetColors: levelNum <= 105 ? 6 : 7
+        };
+      }
+      if (levelNum <= 190) {
+        return {
+          size: 8, tier: 5, label: 'Hard',
+          badgeClass: 'bg-orange-500/15 text-orange-300 border-orange-500/30',
+          minColors: 7, maxColors: 9, targetColors: levelNum <= 155 ? 7 : (levelNum <= 175 ? 8 : 9)
+        };
+      }
+      return {
+        size: 9, tier: 6, label: 'Master',
+        badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        minColors: 8, maxColors: 11, targetColors: levelNum <= 210 ? 8 : (levelNum <= 230 ? 9 : (levelNum <= 242 ? 10 : 11))
+      };
+    }
+
+    /**
+     * Generates a guaranteed-solvable level by:
+     * 1. Creating a full-board serpentine Hamiltonian path.
+     * 2. Applying randomized geometric transforms (flip/rotate) and local
+     *    backbite/pivot Hamiltonian perturbations so every board feels organic.
+     * 3. Splitting the full Hamiltonian path into K segments (each length >= 3)
+     *    so the entire grid is 100% covered with zero isolated cells.
+     */
+    function generateLevel(levelNum) {
+      const cfg = getLevelConfig(levelNum);
+      const size = cfg.size;
+      const total = size * size;
+      const rng = createRng(levelNum * 7919 + size * 131 + 2026);
+
+      // Step 1: Build base serpentine Hamiltonian path
+      let path = [];
+      for (let r = 0; r < size; r++) {
+        if (r % 2 === 0) {
+          for (let c = 0; c < size; c++) path.push({ r, c });
+        } else {
+          for (let c = size - 1; c >= 0; c--) path.push({ r, c });
+        }
+      }
+
+      // Step 2: Backbite moves to randomize the Hamiltonian path organically
+      // A backbite reverses a sub-segment connected to either endpoint.
+      const iterations = size * size * 18;
+      const dirs = [
+        { dr: -1, dc: 0 }, { dr: 1, dc: 0 },
+        { dr: 0, dc: -1 }, { dr: 0, dc: 1 }
+      ];
+
+      for (let it = 0; it < iterations; it++) {
+        const fromStart = rng() < 0.5;
+        if (fromStart) path.reverse();
+
+        const tail = path[total - 1];
+        // Find adjacent cells in grid
+        const adj = [];
+        for (const d of dirs) {
+          const nr = tail.r + d.dr;
+          const nc = tail.c + d.dc;
+          if (nr >= 0 && nr < size && nc >= 0 && nc < size) {
+            adj.push({ r: nr, c: nc });
+          }
+        }
+        const pick = adj[Math.floor(rng() * adj.length)];
+        // Find index of pick in path
+        let idx = -1;
+        for (let i = 0; i < total; i++) {
+          if (path[i].r === pick.r && path[i].c === pick.c) {
+            idx = i;
+            break;
+          }
+        }
+        // Reverse the sub-array after idx to create a new valid Hamiltonian path
+        if (idx >= 0 && idx < total - 2) {
+          let l = idx + 1;
+          let r = total - 1;
+          while (l < r) {
+            const tmp = path[l];
+            path[l] = path[r];
+            path[r] = tmp;
+            l++;
+            r--;
+          }
+        }
+      }
+
+      // Step 3: Random rotation & reflection for extra variety
+      const rot = Math.floor(rng() * 4);
+      const flip = rng() < 0.5;
+      path = path.map(p => {
+        let { r, c } = p;
+        for (let k = 0; k < rot; k++) {
+          const nr = c;
+          const nc = size - 1 - r;
+          r = nr;
+          c = nc;
+        }
+        if (flip) c = size - 1 - c;
+        return { r, c };
+      });
+
+      // Step 4: Partition Hamiltonian path into targetColors segments (each length >= 3)
+      const k = Math.min(cfg.targetColors, Math.floor(total / 3));
+      const minLen = 3;
+      const lengths = new Array(k).fill(minLen);
+      let remaining = total - k * minLen;
+
+      // Distribute remaining cells with slight randomness for interesting path variety
+      while (remaining > 0) {
+        const idx = Math.floor(rng() * k);
+        lengths[idx]++;
+        remaining--;
+      }
+
+      // Shuffle lengths so short/long paths appear anywhere
+      for (let i = k - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [lengths[i], lengths[j]] = [lengths[j], lengths[i]];
+      }
+
+      // Build color endpoints & exact stored solutions
+      const pairs = [];
+      let cursor = 0;
+      for (let i = 0; i < k; i++) {
+        const segLen = lengths[i];
+        const seg = path.slice(cursor, cursor + segLen);
+        cursor += segLen;
+        pairs.push({
+          colorId: i,
+          start: seg[0],
+          end: seg[seg.length - 1],
+          solution: seg
+        });
+      }
+
+      return {
+        level: levelNum,
+        size,
+        cfg,
+        pairs,
+        totalCells: total
+      };
+    }
+
+    /*************************************************************************
+     * 3. WEB AUDIO API SYNTHESIZER (Zero external audio files)
+     *************************************************************************/
+    const AudioFX = (() => {
+      let ctx = null;
+      let enabled = true;
+      // Pentatonic frequencies (C5 major pentatonic + upper octave)
+      const PENTATONIC = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+
+      function ensureCtx() {
+        if (!enabled) return null;
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ctx = new AC();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function setEnabled(val) {
+        enabled = val;
+      }
+
+      function isEnabled() {
+        return enabled;
+      }
+
+      function playStep(stepIndex) {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        const freq = PENTATONIC[Math.min(stepIndex, PENTATONIC.length - 1)] * (stepIndex >= PENTATONIC.length ? 1.05 : 1);
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.06, now + 0.05);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.085, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + 0.1);
+      }
+
+      function playConnect() {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, i) => {
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'triangle';
+          const t = now + i * 0.035;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.11, t + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.3);
+        });
+      }
+
+      function playCut() {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(95, now + 0.07);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      function playWin() {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime;
+        const chord = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+        chord.forEach((freq, i) => {
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = i % 2 === 0 ? 'triangle' : 'sine';
+          const t = now + i * 0.065;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.12, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.7);
+        });
+      }
+
+      return { setEnabled, isEnabled, playStep, playConnect, playCut, playWin };
+    })();
+
+    /*************************************************************************
+     * 4. GAME STATE & PERSISTENCE
+     *************************************************************************/
+    let saveData = {
+      highestUnlocked: 1,
+      currentLevel: 1,
+      unlockAll: false,
+      stars: {}, // levelNum -> 1..3
+      sound: true,
+      symbols: false
+    };
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          saveData = { ...saveData, ...parsed };
+          saveData.stars = parsed.stars || {};
+        }
+      } catch (e) {
+        // Ignore storage errors
+      }
+      AudioFX.setEnabled(saveData.sound !== false);
+    }
+
+    function persistSave() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    // Active runtime state
+    let currentLevelObj = null;
+    let paths = {};           // colorId -> [{r,c}, ...]
+    let dotMap = {};          // "r,c" -> { colorId, isStart }
+    let activeColor = null;
+    let isDragging = false;
+    let movesCount = 0;
+    let hintsUsed = 0;
+    let cutsCount = 0;
+    let hintedColor = null;   // illuminated solution path for 1 color
+    let levelWon = false;
+    let stepSoundCounter = 0;
+    let particles = [];       // board particle puffs
+    let confetti = [];        // full-screen win confetti
+    let animTime = 0;
+
+    // Canvas references & sizing
+    const gameCanvas = document.getElementById('gameCanvas');
+    const gctx = gameCanvas.getContext('2d');
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const cctx = confettiCanvas.getContext('2d');
+    let canvasSize = 400;
+    let cellSize = 100;
+    let boardDpr = 1;
+
+    // UI Element refs
+    const levelBadge = document.getElementById('levelBadge');
+    const gridSizeBadge = document.getElementById('gridSizeBadge');
+    const difficultyBadge = document.getElementById('difficultyBadge');
+    const pairsText = document.getElementById('pairsText');
+    const fillText = document.getElementById('fillText');
+    const movesText = document.getElementById('movesText');
+    const progressBar = document.getElementById('progressBar');
+    const boardWrapper = document.getElementById('boardWrapper');
+    const boardToast = document.getElementById('boardToast');
+
+    const winModal = document.getElementById('winModal');
+    const levelsModal = document.getElementById('levelsModal');
+    const levelsGrid = document.getElementById('levelsGrid');
+
+    /*************************************************************************
+     * 5. RESIZE & COORDINATE HELPERS
+     *************************************************************************/
+    function resizeCanvases() {
+      const rect = gameCanvas.parentElement.getBoundingClientRect();
+      const style = getComputedStyle(gameCanvas.parentElement);
+      const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const size = Math.max(200, Math.floor(rect.width - padX));
+
+      boardDpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvasSize = size;
+      gameCanvas.width = size * boardDpr;
+      gameCanvas.height = size * boardDpr;
+      gctx.setTransform(boardDpr, 0, 0, boardDpr, 0, 0);
+
+      if (currentLevelObj) {
+        cellSize = canvasSize / currentLevelObj.size;
+      }
+
+      // Confetti canvas full viewport
+      const cdpr = Math.min(window.devicePixelRatio || 1, 2);
+      confettiCanvas.width = window.innerWidth * cdpr;
+      confettiCanvas.height = window.innerHeight * cdpr;
+      cctx.setTransform(cdpr, 0, 0, cdpr, 0, 0);
+    }
+
+    function cellCenter(r, c) {
+      return {
+        x: c * cellSize + cellSize / 2,
+        y: r * cellSize + cellSize / 2
+      };
+    }
+
+    function pointerToCell(clientX, clientY) {
+      const rect = gameCanvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const c = Math.floor(x / (rect.width / currentLevelObj.size));
+      const r = Math.floor(y / (rect.height / currentLevelObj.size));
+      if (r < 0 || r >= currentLevelObj.size || c < 0 || c >= currentLevelObj.size) {
+        return null;
+      }
+      return { r, c };
+    }
+
+    function keyOf(r, c) {
+      return r + ',' + c;
+    }
+
+    function isAdjacent(a, b) {
+      return Math.abs(a.r - b.r) + Math.abs(a.c - b.c) === 1;
+    }
+
+    /*************************************************************************
+     * 6. LEVEL LOADING & RESET
+     *************************************************************************/
+    function loadLevel(levelNum) {
+      levelNum = Math.max(1, Math.min(TOTAL_LEVELS, levelNum));
+      currentLevelObj = generateLevel(levelNum);
+      saveData.currentLevel = levelNum;
+      persistSave();
+
+      paths = {};
+      dotMap = {};
+      activeColor = null;
+      isDragging = false;
+      movesCount = 0;
+      hintsUsed = 0;
+      cutsCount = 0;
+      hintedColor = null;
+      levelWon = false;
+      particles = [];
+
+      for (const p of currentLevelObj.pairs) {
+        paths[p.colorId] = [];
+        dotMap[keyOf(p.start.r, p.start.c)] = { colorId: p.colorId, isStart: true };
+        dotMap[keyOf(p.end.r, p.end.c)] = { colorId: p.colorId, isStart: false };
+      }
+
+      cellSize = canvasSize / currentLevelObj.size;
+
+      // Update UI badges
+      levelBadge.textContent = `LVL ${levelNum}`;
+      gridSizeBadge.textContent = `${currentLevelObj.size}×${currentLevelObj.size}`;
+      difficultyBadge.textContent = currentLevelObj.cfg.label;
+      difficultyBadge.className = `text-[10px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full border ${currentLevelObj.cfg.badgeClass}`;
+
+      winModal.classList.add('hidden');
+      winModal.classList.remove('flex');
+      updateHUD();
+    }
+
+    function isColorConnected(colorId) {
+      const p = paths[colorId];
+      if (!p || p.length < 2) return false;
+      const pair = currentLevelObj.pairs[colorId];
+      const first = p[0];
+      const last = p[p.length - 1];
+      const matchForward = first.r === pair.start.r && first.c === pair.start.c && last.r === pair.end.r && last.c === pair.end.c;
+      const matchReverse = first.r === pair.end.r && first.c === pair.end.c && last.r === pair.start.r && last.c === pair.start.c;
+      return matchForward || matchReverse;
+    }
+
+    function updateHUD() {
+      const totalPairs = currentLevelObj.pairs.length;
+      let connected = 0;
+      const filledSet = new Set();
+
+      for (const p of currentLevelObj.pairs) {
+        if (isColorConnected(p.colorId)) connected++;
+        for (const cell of paths[p.colorId]) {
+          filledSet.add(keyOf(cell.r, cell.c));
+        }
+      }
+
+      const pct = Math.round((filledSet.size / currentLevelObj.totalCells) * 100);
+      pairsText.textContent = `${connected}/${totalPairs} Pairs`;
+      fillText.textContent = `${pct}% Filled`;
+      movesText.textContent = String(movesCount);
+      progressBar.style.width = `${pct}%`;
+
+      if (connected === totalPairs && filledSet.size === currentLevelObj.totalCells && !levelWon) {
+        triggerWin();
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      boardToast.textContent = msg;
+      boardToast.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        boardToast.style.opacity = '0';
+      }, 1500);
+    }
+
+    /*************************************************************************
+     * 7. PARTICLES & CONFETTI
+     *************************************************************************/
+    function spawnPuff(r, c, colorHex, count = 8) {
+      const { x, y } = cellCenter(r, c);
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.5;
+        const speed = 1.2 + Math.random() * 2.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: 2.5 + Math.random() * 3.5,
+          color: colorHex,
+          life: 1.0,
+          decay: 0.03 + Math.random() * 0.025
+        });
+      }
+    }
+
+    function spawnConfetti() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (let i = 0; i < 110; i++) {
+        const pal = PALETTE[i % PALETTE.length];
+        confetti.push({
+          x: w * 0.5 + (Math.random() - 0.5) * 120,
+          y: h * 0.45,
+          vx: (Math.random() - 0.5) * 14,
+          vy: -6 - Math.random() * 11,
+          size: 6 + Math.random() * 6,
+          color: pal.hex,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.25,
+          life: 1.0
+        });
+      }
+    }
+
+    /*************************************************************************
+     * 8. WIN CONDITION & STAR RATING
+     *************************************************************************/
+    function triggerWin() {
+      levelWon = true;
+      isDragging = false;
+      activeColor = null;
+
+      // Calculate stars (1 to 3)
+      const totalPairs = currentLevelObj.pairs.length;
+      let stars = 3;
+      if (hintsUsed >= 2 || cutsCount >= totalPairs + 3) {
+        stars = 1;
+      } else if (hintsUsed === 1 || cutsCount > Math.ceil(totalPairs * 0.6)) {
+        stars = 2;
+      }
+
+      const prev = saveData.stars[currentLevelObj.level] || 0;
+      saveData.stars[currentLevelObj.level] = Math.max(prev, stars);
+      if (currentLevelObj.level >= saveData.highestUnlocked && currentLevelObj.level < TOTAL_LEVELS) {
+        saveData.highestUnlocked = currentLevelObj.level + 1;
+      }
+      persistSave();
+
+      AudioFX.playWin();
+      spawnConfetti();
+
+      // Micro screen pulse
+      boardWrapper.classList.remove('animate-win-pulse');
+      void boardWrapper.offsetWidth;
+      boardWrapper.classList.add('animate-win-pulse');
+
+      // Show win modal shortly after confetti pops
+      setTimeout(() => {
+        document.getElementById('winLevelTitle').textContent = `Level ${currentLevelObj.level}`;
+        document.getElementById('winMoves').textContent = String(movesCount);
+        document.getElementById('winGrid').textContent = `${currentLevelObj.size}×${currentLevelObj.size}`;
+        document.getElementById('winHints').textContent = String(hintsUsed);
+
+        const starsContainer = document.getElementById('winStars');
+        starsContainer.innerHTML = '';
+        for (let i = 1; i <= 3; i++) {
+          const filled = i <= stars;
+          const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          svg.setAttribute('viewBox', '0 0 24 24');
+          svg.setAttribute('class', `w-11 h-11 transition-transform ${filled ? 'text-amber-400 drop-shadow-[0_0_12px_rgba(251,191,36,0.7)] scale-110' : 'text-slate-700'}`);
+          svg.setAttribute('fill', 'currentColor');
+          svg.innerHTML = '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>';
+          starsContainer.appendChild(svg);
+        }
+
+        const winNextBtn = document.getElementById('winNextBtn');
+        winNextBtn.textContent = currentLevelObj.level >= TOTAL_LEVELS ? 'Replay Level 1' : 'Next Level →';
+
+        winModal.classList.remove('hidden');
+        winModal.classList.add('flex');
+      }, 420);
+    }
+
+    /*************************************************************************
+     * 9. INTERACTION & DRAG LOGIC
+     *************************************************************************/
+    function handlePointerDown(e) {
+      if (levelWon) return;
+      const cell = pointerToCell(e.clientX, e.clientY);
+      if (!cell) return;
+
+      const k = keyOf(cell.r, cell.c);
+      const dot = dotMap[k];
+
+      if (dot) {
+        activeColor = dot.colorId;
+        isDragging = true;
+        paths[activeColor] = [cell];
+        movesCount++;
+        stepSoundCounter = 0;
+        AudioFX.playStep(0);
+        spawnPuff(cell.r, cell.c, PALETTE[activeColor].hex, 5);
+        updateHUD();
+        return;
+      }
+
+      // Check if clicking on an existing path to continue/reroute from it
+      for (const p of currentLevelObj.pairs) {
+        const arr = paths[p.colorId];
+        const idx = arr.findIndex(pt => pt.r === cell.r && pt.c === cell.c);
+        if (idx !== -1) {
+          activeColor = p.colorId;
+          isDragging = true;
+          paths[activeColor] = arr.slice(0, idx + 1);
+          movesCount++;
+          stepSoundCounter = idx;
+          AudioFX.playStep(stepSoundCounter);
+          updateHUD();
+          return;
+        }
+      }
+    }
+
+    function handlePointerMove(e) {
+      if (!isDragging || activeColor === null || levelWon) return;
+      const cell = pointerToCell(e.clientX, e.clientY);
+      if (!cell) return;
+
+      const path = paths[activeColor];
+      const last = path[path.length - 1];
+      if (cell.r === last.r && cell.c === last.c) return;
+
+      // Only allow orthogonal adjacent moves
+      if (!isAdjacent(last, cell)) return;
+
+      // Backtracking onto our own path cleanly shortens it
+      const selfIdx = path.findIndex(pt => pt.r === cell.r && pt.c === cell.c);
+      if (selfIdx !== -1) {
+        paths[activeColor] = path.slice(0, selfIdx + 1);
+        stepSoundCounter = selfIdx;
+        AudioFX.playCut();
+        updateHUD();
+        return;
+      }
+
+      // Don't allow dragging into another color's endpoint dot
+      const dot = dotMap[keyOf(cell.r, cell.c)];
+      if (dot && dot.colorId !== activeColor) {
+        return;
+      }
+
+      // Don't allow extending past our own matching endpoint once connected
+      if (isColorConnected(activeColor)) {
+        return;
+      }
+
+      // Check if crossing another color's path -> cleanly cut it!
+      for (const p of currentLevelObj.pairs) {
+        if (p.colorId === activeColor) continue;
+        const other = paths[p.colorId];
+        const hitIdx = other.findIndex(pt => pt.r === cell.r && pt.c === cell.c);
+        if (hitIdx !== -1) {
+          paths[p.colorId] = other.slice(0, hitIdx);
+          cutsCount++;
+          AudioFX.playCut();
+          spawnPuff(cell.r, cell.c, PALETTE[p.colorId].hex, 10);
+        }
+      }
+
+      path.push(cell);
+      stepSoundCounter++;
+
+      // Check if we just connected the matching endpoint
+      if (isColorConnected(activeColor)) {
+        if (hintedColor === activeColor) hintedColor = null;
+        AudioFX.playConnect();
+        spawnPuff(cell.r, cell.c, PALETTE[activeColor].hex, 14);
+      } else {
+        AudioFX.playStep(stepSoundCounter);
+      }
+
+      updateHUD();
+    }
+
+    function handlePointerUp() {
+      isDragging = false;
+      activeColor = null;
+    }
+
+    // Bind unified pointer events for desktop mouse + mobile touch
+    gameCanvas.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      try { gameCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      handlePointerDown(e);
+    });
+    gameCanvas.addEventListener('pointermove', (e) => {
+      e.preventDefault();
+      handlePointerMove(e);
+    });
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+
+    /*************************************************************************
+     * 10. SMART HINT
+     *************************************************************************/
+    function triggerHint() {
+      if (levelWon) return;
+      // Pick first unconnected color pair
+      const target = currentLevelObj.pairs.find(p => !isColorConnected(p.colorId));
+      if (!target) return;
+
+      hintsUsed++;
+      hintedColor = target.colorId;
+      AudioFX.playConnect();
+      showToast(`Hint: ${PALETTE[target.colorId].name} path illuminated!`);
+      spawnPuff(target.start.r, target.start.c, PALETTE[target.colorId].hex, 10);
+      spawnPuff(target.end.r, target.end.c, PALETTE[target.colorId].hex, 10);
+    }
+
+    /*************************************************************************
+     * 11. RENDERING LOOP
+     *************************************************************************/
+    function drawBoard() {
+      if (!currentLevelObj) return;
+      const n = currentLevelObj.size;
+      const ctx = gctx;
+
+      ctx.clearRect(0, 0, canvasSize, canvasSize);
+
+      // 1. Subtle recessed grid cells
+      const gap = Math.max(2, cellSize * 0.055);
+      const rad = Math.max(4, cellSize * 0.16);
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          const x = c * cellSize + gap;
+          const y = r * cellSize + gap;
+          const w = cellSize - gap * 2;
+          ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(30, 41, 59, 0.55)' : 'rgba(23, 33, 52, 0.55)';
+          roundRect(ctx, x, y, w, w, rad);
+          ctx.fill();
+        }
+      }
+
+      // 2. Active color cell tint underneath drawn pipes
+      for (const p of currentLevelObj.pairs) {
+        const path = paths[p.colorId];
+        if (!path || path.length === 0) continue;
+        const pal = PALETTE[p.colorId];
+        ctx.save();
+        ctx.fillStyle = pal.hex;
+        ctx.globalAlpha = 0.13;
+        for (const pt of path) {
+          const x = pt.c * cellSize + gap;
+          const y = pt.r * cellSize + gap;
+          const w = cellSize - gap * 2;
+          roundRect(ctx, x, y, w, w, rad);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 3. Illuminated Hint Path (dashed pulsing glow)
+      if (hintedColor !== null) {
+        const pair = currentLevelObj.pairs[hintedColor];
+        const pal = PALETTE[hintedColor];
+        if (pair) {
+          ctx.save();
+          ctx.strokeStyle = pal.hex;
+          ctx.lineWidth = cellSize * 0.22;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.setLineDash([cellSize * 0.22, cellSize * 0.22]);
+          ctx.lineDashOffset = -animTime * 45;
+          ctx.globalAlpha = 0.45 + Math.sin(animTime * 6) * 0.2;
+          ctx.shadowColor = pal.hex;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          pair.solution.forEach((pt, idx) => {
+            const { x, y } = cellCenter(pt.r, pt.c);
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 4. Liquid Neon Pipes (drawn paths)
+      const pipeWidth = cellSize * 0.34;
+      for (const p of currentLevelObj.pairs) {
+        const path = paths[p.colorId];
+        if (!path || path.length < 2) continue;
+        const pal = PALETTE[p.colorId];
+        const connected = isColorConnected(p.colorId);
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // Outer neon glow
+        ctx.shadowColor = pal.hex;
+        ctx.shadowBlur = connected ? 16 : 10;
+        ctx.strokeStyle = pal.hex;
+        ctx.lineWidth = pipeWidth;
+        ctx.beginPath();
+        path.forEach((pt, idx) => {
+          const { x, y } = cellCenter(pt.r, pt.c);
+          if (idx === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Inner glossy core highlight
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.lineWidth = pipeWidth * 0.32;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5. Colored Endpoints (Dots)
+      const dotRadius = cellSize * 0.30;
+      for (const p of currentLevelObj.pairs) {
+        const pal = PALETTE[p.colorId];
+        const connected = isColorConnected(p.colorId);
+        const ends = [p.start, p.end];
+
+        for (const pt of ends) {
+          const { x, y } = cellCenter(pt.r, pt.c);
+
+          // Pulsing ring on unconnected dots
+          if (!connected) {
+            const pulse = (Math.sin(animTime * 4 + p.colorId) + 1) * 0.5;
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x, y, dotRadius + 2 + pulse * (cellSize * 0.09), 0, Math.PI * 2);
+            ctx.strokeStyle = pal.hex;
+            ctx.globalAlpha = 0.25 + (1 - pulse) * 0.25;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Main dot body
+          ctx.save();
+          ctx.shadowColor = pal.hex;
+          ctx.shadowBlur = connected ? 18 : 10;
+          ctx.fillStyle = pal.hex;
+          ctx.beginPath();
+          ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Glossy top-left sheen
+          const grad = ctx.createRadialGradient(
+            x - dotRadius * 0.3, y - dotRadius * 0.3, dotRadius * 0.1,
+            x, y, dotRadius
+          );
+          grad.addColorStop(0, 'rgba(255,255,255,0.45)');
+          grad.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(x, y, dotRadius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+
+          // Accessibility symbol OR connected checkmark
+          if (saveData.symbols) {
+            ctx.save();
+            ctx.fillStyle = '#0f172a';
+            ctx.font = `900 ${Math.round(dotRadius * 1.15)}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(pal.symbol, x, y + 0.5);
+            ctx.restore();
+          } else if (connected) {
+            ctx.save();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = Math.max(2, dotRadius * 0.26);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(x - dotRadius * 0.35, y + dotRadius * 0.02);
+            ctx.lineTo(x - dotRadius * 0.08, y + dotRadius * 0.3);
+            ctx.lineTo(x + dotRadius * 0.38, y - dotRadius * 0.26);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      // 6. Board Particle Puffs
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.vx *= 0.93;
+        pt.vy *= 0.93;
+        pt.life -= pt.decay;
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = pt.life;
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.radius * pt.life, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function drawConfetti() {
+      if (confetti.length === 0) {
+        cctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        return;
+      }
+      cctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      for (let i = confetti.length - 1; i >= 0; i--) {
+        const p = confetti[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.36;
+        p.rot += p.vrot;
+        p.life -= 0.008;
+        if (p.life <= 0 || p.y > window.innerHeight + 30) {
+          confetti.splice(i, 1);
+          continue;
+        }
+        cctx.save();
+        cctx.translate(p.x, p.y);
+        cctx.rotate(p.rot);
+        cctx.globalAlpha = Math.min(1, p.life * 1.4);
+        cctx.fillStyle = p.color;
+        cctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        cctx.restore();
+      }
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    let lastFrame = performance.now();
+    function gameLoop(now) {
+      const dt = Math.min(0.05, (now - lastFrame) / 1000);
+      lastFrame = now;
+      animTime += dt;
+      drawBoard();
+      drawConfetti();
+      requestAnimationFrame(gameLoop);
+    }
+
+    /*************************************************************************
+     * 12. LEVEL SELECTOR MODAL (All 250 levels)
+     *************************************************************************/
+    let activeTierFilter = 'all';
+
+    function renderLevelsModal() {
+      levelsGrid.innerHTML = '';
+      let completedCount = 0;
+      let totalStars = 0;
+
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        const st = saveData.stars[i] || 0;
+        if (st > 0) completedCount++;
+        totalStars += st;
+      }
+
+      document.getElementById('levelsProgressSummary').textContent =
+        `${completedCount} / ${TOTAL_LEVELS} Completed • ${totalStars} Stars`;
+
+      document.getElementById('unlockAllToggleBtn').textContent =
+        saveData.unlockAll ? 'Lock Mode' : 'Unlock All';
+
+      for (let i = 1; i <= TOTAL_LEVELS; i++) {
+        const cfg = getLevelConfig(i);
+        if (activeTierFilter !== 'all' && String(cfg.tier) !== activeTierFilter) {
+          continue;
+        }
+
+        const stars = saveData.stars[i] || 0;
+        const unlocked = saveData.unlockAll || i <= saveData.highestUnlocked;
+        const isCurrent = currentLevelObj && i === currentLevelObj.level;
+
+        const btn = document.createElement('button');
+        btn.className = `action-btn rounded-xl py-2 px-1 flex flex-col items-center justify-center border text-xs font-extrabold transition ${
+          isCurrent
+            ? 'bg-sky-500/20 border-sky-400 text-white shadow-[0_0_12px_rgba(56,189,248,0.4)]'
+            : unlocked
+              ? 'bg-slate-800/80 border-slate-700/70 text-slate-200 hover:bg-slate-700'
+              : 'bg-slate-900/60 border-slate-800 text-slate-600 cursor-not-allowed'
+        }`;
+
+        if (!unlocked) {
+          btn.disabled = true;
+          btn.innerHTML = `<span>${i}</span><span class="text-[9px] mt-0.5">🔒</span>`;
+        } else {
+          const starStr = stars > 0
+            ? `<span class="text-[9px] tracking-tighter text-amber-400">${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}</span>`
+            : `<span class="text-[9px] text-slate-500">${cfg.size}×${cfg.size}</span>`;
+          btn.innerHTML = `<span>${i}</span>${starStr}`;
+          btn.addEventListener('click', () => {
+            loadLevel(i);
+            levelsModal.classList.add('hidden');
+            levelsModal.classList.remove('flex');
+          });
+        }
+        levelsGrid.appendChild(btn);
+      }
+    }
+
+    /*************************************************************************
+     * 13. UI BUTTON BINDINGS
+     *************************************************************************/
+    function updateSoundIcons() {
+      const on = AudioFX.isEnabled();
+      document.getElementById('soundOnIcon').classList.toggle('hidden', !on);
+      document.getElementById('soundOffIcon').classList.toggle('hidden', on);
+    }
+
+    document.getElementById('soundToggleBtn').addEventListener('click', () => {
+      const next = !AudioFX.isEnabled();
+      AudioFX.setEnabled(next);
+      saveData.sound = next;
+      persistSave();
+      updateSoundIcons();
+      if (next) AudioFX.playStep(3);
+    });
+
+    document.getElementById('symbolToggleBtn').addEventListener('click', () => {
+      saveData.symbols = !saveData.symbols;
+      persistSave();
+      showToast(saveData.symbols ? 'Accessibility symbols ON' : 'Accessibility symbols OFF');
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      if (!currentLevelObj) return;
+      for (const p of currentLevelObj.pairs) paths[p.colorId] = [];
+      movesCount = 0;
+      hintedColor = null;
+      AudioFX.playCut();
+      updateHUD();
+    });
+
+    document.getElementById('hintBtn').addEventListener('click', triggerHint);
+
+    document.getElementById('prevBtn').addEventListener('click', () => {
+      if (currentLevelObj.level > 1) loadLevel(currentLevelObj.level - 1);
+    });
+
+    document.getElementById('nextBtn').addEventListener('click', () => {
+      const target = currentLevelObj.level + 1;
+      if (target <= TOTAL_LEVELS && (saveData.unlockAll || target <= saveData.highestUnlocked)) {
+        loadLevel(target);
+      } else if (target <= TOTAL_LEVELS) {
+        showToast('Clear this level to unlock Next!');
+      }
+    });
+
+    document.getElementById('winReplayBtn').addEventListener('click', () => {
+      loadLevel(currentLevelObj.level);
+    });
+
+    document.getElementById('winNextBtn').addEventListener('click', () => {
+      if (currentLevelObj.level >= TOTAL_LEVELS) loadLevel(1);
+      else loadLevel(currentLevelObj.level + 1);
+    });
+
+    document.getElementById('openLevelsBtn').addEventListener('click', () => {
+      renderLevelsModal();
+      levelsModal.classList.remove('hidden');
+      levelsModal.classList.add('flex');
+    });
+
+    document.getElementById('closeLevelsBtn').addEventListener('click', () => {
+      levelsModal.classList.add('hidden');
+      levelsModal.classList.remove('flex');
+    });
+
+    document.getElementById('unlockAllToggleBtn').addEventListener('click', () => {
+      saveData.unlockAll = !saveData.unlockAll;
+      persistSave();
+      renderLevelsModal();
+    });
+
+    document.querySelectorAll('.tier-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeTierFilter = btn.dataset.tier;
+        document.querySelectorAll('.tier-btn').forEach(b => {
+          b.className = 'tier-btn px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700 whitespace-nowrap';
+        });
+        btn.className = 'tier-btn px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 whitespace-nowrap';
+        renderLevelsModal();
+      });
+    });
+
+    window.addEventListener('resize', resizeCanvases);
+
+    // Boot game on window load
+    window.onload = function () {
+      loadSave();
+      updateSoundIcons();
+      resizeCanvases();
+      loadLevel(saveData.currentLevel || 1);
+      requestAnimationFrame(gameLoop);
+    };
+  </script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(console.error));
+    }
+  </script>
+</body>
+</html>
